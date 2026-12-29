@@ -38,7 +38,7 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 
 #include "AssetInputDelegate.h"
 #include "GeneralInformationWidget.h"
-#include "OpenSRAPostProcessor.h"
+#include "OpenSRAResultsPostProcessor.h"
 #include "ResultsWidget.h"
 #include "OpenSRAPreferences.h"
 #include "VisualizationWidget.h"
@@ -95,7 +95,7 @@ ResultsWidget::ResultsWidget(QWidget *parent, QGISVisualizationWidget* visWidget
     resultsPlaceHolderLayout->addWidget(resultsMainLabel,0,Qt::AlignCenter);
     resultsPlaceHolderLayout->addStretch();
 
-    theOpenSRAPostProcessor = std::make_unique<OpenSRAPostProcessor>(parent,theVisualizationWidget);
+    theOpenSRAPostProcessor = std::make_unique<OpenSRAResultsPostProcessor>(parent,theVisualizationWidget);
 
     mainStackedWidget->addWidget(theOpenSRAPostProcessor.get());
 
@@ -212,7 +212,9 @@ int ResultsWidget::processResults(const QString& resultsDirectory)
 {
     try
     {
-        theOpenSRAPostProcessor->importResults(resultsDirectory);
+        const int result = theOpenSRAPostProcessor->importResults(resultsDirectory);
+        if (result != 0)
+            return result;
 
         this->resultsShow(true);
     }

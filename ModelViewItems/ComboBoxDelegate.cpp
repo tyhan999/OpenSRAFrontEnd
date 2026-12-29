@@ -40,6 +40,70 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 
 #include <QComboBox>
 #include <QPainter>
+#include <QApplication>
+#include <QGuiApplication>
+#include <QTimer>
+#include <QStyle>
+#include <QStyleOption>
+
+
+namespace {
+
+// Width reserved at the right edge of a cell for the drop-down indicator
+int dropDownIndicatorWidth(const QStyleOptionViewItem &option)
+{
+    QStyle* style = option.widget ? option.widget->style() : QApplication::style();
+
+    auto width = style->pixelMetric(QStyle::PM_MenuButtonIndicator, &option, option.widget);
+
+    width = qBound(12, width, 20);
+
+    return qMin(width, option.rect.width());
+}
+
+
+// Paints the drop-down arrow at the right edge of the cell, so that the user can see that the
+// cell holds a combo box without having to click on it first to bring up the editor
+void drawDropDownIndicator(QPainter *painter, const QStyleOptionViewItem &option, const int arrowWidth)
+{
+    if(arrowWidth <= 0)
+        return;
+
+    QStyle* style = option.widget ? option.widget->style() : QApplication::style();
+
+    QStyleOption arrowOption;
+    arrowOption.rect = QRect(option.rect.right() - arrowWidth + 1, option.rect.top(), arrowWidth, option.rect.height());
+    arrowOption.palette = option.palette;
+    arrowOption.state = QStyle::State_Enabled;
+
+    if(option.state & QStyle::State_Selected)
+    {
+        auto textColor = option.palette.color(QPalette::HighlightedText);
+        arrowOption.palette.setColor(QPalette::ButtonText, textColor);
+        arrowOption.palette.setColor(QPalette::Text, textColor);
+        arrowOption.palette.setColor(QPalette::WindowText, textColor);
+    }
+
+    style->drawPrimitive(QStyle::PE_IndicatorArrowDown, &arrowOption, painter, option.widget);
+}
+
+
+// Paints the cell contents, leaving room for - and then drawing - the drop-down arrow
+void paintAsDropDown(QPainter *painter, const QStyleOptionViewItem &option, QStyleOptionViewItem &textOption)
+{
+    const auto arrowWidth = dropDownIndicatorWidth(option);
+
+    // Draw the selection highlight over the full cell, the item itself is painted into a narrower rect
+    if(option.state & QStyle::State_Selected)
+        painter->fillRect(option.rect, option.palette.highlight());
+
+    textOption = option;
+    textOption.rect = option.rect.adjusted(0, 0, -arrowWidth, 0);
+
+    drawDropDownIndicator(painter, option, arrowWidth);
+}
+
+}
 
 ComboBoxDelegate::ComboBoxDelegate(QObject *parent) : QItemDelegate(parent)
 {
@@ -62,6 +126,14 @@ QWidget *ComboBoxDelegate::createEditor(QWidget *parent, const QStyleOptionViewI
 
     editor->setCurrentIndex(initialValue);
 
+    // When the editor is created by a mouse click, drop the list open right away so that the user
+    // gets the choices from a single click instead of having to click the cell and then the arrow.
+    // Editable combo boxes are left alone - an open list would swallow the keystrokes of a user who
+    // means to type a value in. The mouse-button test keeps keyboard navigation of the table free of
+    // popups, since arrow keys also trigger editing on these tables.
+    if(!isEditable && QGuiApplication::mouseButtons().testFlag(Qt::LeftButton))
+        QTimer::singleShot(0, editor, [editor](){ editor->showPopup(); });
+
     return editor;
 }
 
@@ -69,9 +141,15 @@ QWidget *ComboBoxDelegate::createEditor(QWidget *parent, const QStyleOptionViewI
 void ComboBoxDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
 {
     if(!isActive)
-      painter->fillRect(option.rect, option.palette.mid());
-    else
-      QItemDelegate::paint(painter, option, index);
+    {
+        painter->fillRect(option.rect, option.palette.mid());
+        return;
+    }
+
+    QStyleOptionViewItem textOption;
+    paintAsDropDown(painter, option, textOption);
+
+    QItemDelegate::paint(painter, textOption, index);
 }
 
 

@@ -67,6 +67,8 @@ public:
 
     bool outputToCsv(const QString& path);
 
+    void setCurrentlyViewable(bool status) override;
+
     MixedDelegate *getGisMapsComboDelegate() const;
     MixedDelegate *getColDataComboDelegate() const;
 
@@ -106,6 +108,7 @@ private:
 
     int addRVsType;
     void makeRVWidget(void);
+    void refreshTables(void);
     QVBoxLayout *verticalLayout;
 
     ComboBoxDelegate* sourceComboDelegate = nullptr;

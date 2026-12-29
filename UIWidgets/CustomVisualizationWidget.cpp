@@ -38,7 +38,7 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 
 #include "CustomVisualizationWidget.h"
 #include "QGISVisualizationWidget.h"
-#include "OpenSRAPostProcessor.h"
+#include "OpenSRAResultsPostProcessor.h"
 #include "sectiontitle.h"
 #include "ShakeMapWidget.h"
 
@@ -67,6 +67,7 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 #include <QPushButton>
 #include <QSplitter>
 #include <QToolButton>
+#include <QResizeEvent>
 
 
 CustomVisualizationWidget::CustomVisualizationWidget(QGISVisualizationWidget* visWidget, QWidget *parent)
@@ -99,11 +100,20 @@ CustomVisualizationWidget::CustomVisualizationWidget(QGISVisualizationWidget* vi
     visWidget->setContentsMargins(0,0,0,0);
 
     theVizLayout->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    theVizLayout->setMinimumSize(1, 1);
+
+    // QgisApp contains many toolbars whose combined size hint is wider than a
+    // typical laptop screen. It is embedded here as a widget, so explicitly
+    // allow both wrapper levels to shrink and let QGIS reflow its map canvas
+    // and toolbars into the width assigned by the splitter.
+    theVisualizationWidget->setMinimumSize(1, 1);
+    if (auto* qgisApp = theVisualizationWidget->getQgis())
+        qgisApp->setMinimumSize(1, 1);
 
     auto visSelectBox = this->getVisSelectionGroupBox();
 
     QWidget* theLeftHandWidget = new QWidget(this);
-    theLeftHandWidget->setSizePolicy(QSizePolicy::Maximum,QSizePolicy::Expanding);
+    theLeftHandWidget->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Expanding);
 
     QVBoxLayout *theLeftHandLayout = new QVBoxLayout(theLeftHandWidget);
     theLeftHandLayout->setContentsMargins(0, 0, 0, 0);
@@ -146,11 +156,24 @@ CustomVisualizationWidget::CustomVisualizationWidget(QGISVisualizationWidget* vi
     buttonHandle->setArrowType(Qt::RightArrow);
     buttonHandle->setStyleSheet("QToolButton{border:0px solid}; QToolButton:pressed {border:0px solid}");
     buttonHandle->setIconSize(buttonHandle->size());
+    // The arrow is decorative; without this it swallows mouse events and the
+    // splitter handle underneath can never be dragged.
+    buttonHandle->setAttribute(Qt::WA_TransparentForMouseEvents);
     layout->addWidget(buttonHandle);
 
-    theOpenSRAPostProcessor = new OpenSRAPostProcessor(this,theVisualizationWidget);
-    theOpenSRAPostProcessor->setMinimumWidth(250);
+    theOpenSRAPostProcessor = new OpenSRAResultsPostProcessor(this,theVisualizationWidget);
+    theOpenSRAPostProcessor->setMinimumWidth(180);
+    theOpenSRAPostProcessor->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     theVizLayout->addWidget(theOpenSRAPostProcessor);
+    theVizLayout->setStretchFactor(0, 0);
+    theVizLayout->setStretchFactor(1, 1);
+    theVizLayout->setStretchFactor(2, 0);
+
+    // A manual drag of any splitter handle is a deliberate choice of pane
+    // sizes; remember it so the automatic rebalance stops overriding it.
+    // (Programmatic setSizes() calls do not emit splitterMoved.)
+    connect(theVizLayout, &QSplitter::splitterMoved, this,
+            [this]() { userAdjustedVizSizes = true; });
 
     // Now add the right splitter handle
     // Note: index 0 handle is always hidden, index 1 is between the two widgets
@@ -176,6 +199,8 @@ CustomVisualizationWidget::CustomVisualizationWidget(QGISVisualizationWidget* vi
     buttonHandleRight->setArrowType(Qt::LeftArrow);
     buttonHandleRight->setStyleSheet("QToolButton{border:0px solid}; QToolButton:pressed {border:0px solid}");
     buttonHandleRight->setIconSize(buttonHandleRight->size());
+    // Decorative arrow; let drags pass through to the splitter handle.
+    buttonHandleRight->setAttribute(Qt::WA_TransparentForMouseEvents);
     layoutRight->addWidget(buttonHandleRight);
 
     this->resultsShow(false);
@@ -205,7 +230,9 @@ int CustomVisualizationWidget::processResults(QString &filenameResults)
     // importResults throws QString on a missing/unreadable results file; an exception
     // escaping this slot would terminate the app under Qt6 (no error dialog)
     try {
-        theOpenSRAPostProcessor->importResults(filenameResults);
+        const int result = theOpenSRAPostProcessor->importResults(filenameResults);
+        if (result != 0)
+            return result;
     } catch (const QString& msg) {
         errorMessage(msg);
         return -1;
@@ -223,8 +250,8 @@ int CustomVisualizationWidget::processResults(QString &filenameResults)
 QGroupBox* CustomVisualizationWidget::getVisSelectionGroupBox(void)
 {
     QGroupBox* groupBox = new QGroupBox("Select Data to Visualize");
-    groupBox->setMaximumWidth(250);
-    groupBox->setSizePolicy(QSizePolicy::Maximum,QSizePolicy::Minimum);
+    // No maximum width: if this pane is shown, the splitter decides its size.
+    groupBox->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Minimum);
     //    groupBox->setStyleSheet("background-color: white;");
 
     auto layout = new QVBoxLayout();
@@ -320,18 +347,58 @@ void CustomVisualizationWidget::showCGSLiquefactionMap(bool state)
 
 void CustomVisualizationWidget::resultsShow(bool value)
 {
-    // Set the splitter handle sizes
-    QList<int> sizes;
+    resultsAreVisible = value;
+
     if(value)
     {
-        sizes = {0, 1,1};
+        updateVisualizationSizes(true);
     }
     else
+    {
         // Set the splitter handle sizes
-        sizes = {0, 1,0};
+        theVizLayout->setSizes({0, 1, 0});
+    }
 
-    theVizLayout->setSizes(sizes);
     handleRight->setEnabled(value);
+}
+
+
+void CustomVisualizationWidget::resizeEvent(QResizeEvent* event)
+{
+    SimCenterAppWidget::resizeEvent(event);
+
+    if (resultsAreVisible)
+        updateVisualizationSizes();
+}
+
+
+void CustomVisualizationWidget::updateVisualizationSizes(bool ensureResultsVisible)
+{
+    if (theVizLayout == nullptr)
+        return;
+
+    // Once the user has dragged a splitter handle, their chosen pane sizes
+    // win: skip the automatic rebalance. The one exception is a fresh results
+    // import whose pane is still collapsed — it must be given a width.
+    if (userAdjustedVizSizes)
+    {
+        if (!ensureResultsVisible)
+            return;
+        const auto sizes = theVizLayout->sizes();
+        if (sizes.size() == 3 && sizes.at(2) > 0)
+            return;
+    }
+
+    // Rebalance on every window resize. Results normally use one quarter of
+    // the available width, but stay between 180 and 400 px; the map receives
+    // all remaining space and therefore continues resizing with the window.
+    const int availableWidth = qMax(1, theVizLayout->width() - 2 * theVizLayout->handleWidth());
+    int resultsWidth = qBound(180, availableWidth / 4, 400);
+    if (availableWidth > 420)
+        resultsWidth = qMin(resultsWidth, availableWidth - 240);
+    const int mapWidth = qMax(1, availableWidth - resultsWidth);
+
+    theVizLayout->setSizes({0, mapWidth, resultsWidth});
 }
 
 
@@ -352,5 +419,3 @@ void CustomVisualizationWidget::clear()
     theVisualizationWidget->clear();
     this->clearResults();
 }
-
-

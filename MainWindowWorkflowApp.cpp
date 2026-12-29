@@ -30,6 +30,8 @@
 #include <QPushButton>
 #include <QLineEdit>
 #include <QSettings>
+#include <QScrollArea>
+#include <QAbstractScrollArea>
 
 MainWindowWorkflowApp::MainWindowWorkflowApp(QString appName, WorkflowAppWidget *theApp, QWidget *parent)
     : QMainWindow(parent), inputWidget(theApp)
@@ -39,7 +41,7 @@ MainWindowWorkflowApp::MainWindowWorkflowApp(QString appName, WorkflowAppWidget 
     //  to this widget we will add a header, selection, button and footer widgets
     //
 
-    QWidget *centralWidget = new QWidget();
+    QWidget *centralWidget = new QWidget(this);
     QVBoxLayout *layout = new QVBoxLayout();
     centralWidget->setLayout(layout);
     centralWidget->setContentsMargins(0,0,0,0);
@@ -89,8 +91,31 @@ MainWindowWorkflowApp::MainWindowWorkflowApp(QString appName, WorkflowAppWidget 
     layout->addWidget(header);
 
 
-    // place login info
-    layout->addWidget(inputWidget);
+    // Keep the application chrome visible on smaller or high-DPI displays.
+    // Some workflow pages have large size hints (for example the map and
+    // results pages); adding them directly made those hints become the main
+    // window's minimum size. A resizable scroll area lets the window follow
+    // the monitor's available geometry and adds scroll bars only when a page
+    // cannot reflow any further.
+    QScrollArea *workflowScrollArea = new QScrollArea(centralWidget);
+    workflowScrollArea->setObjectName("workflowScrollArea");
+    workflowScrollArea->setWidgetResizable(true);
+    workflowScrollArea->setFrameShape(QFrame::NoFrame);
+    workflowScrollArea->setSizeAdjustPolicy(QAbstractScrollArea::AdjustIgnored);
+    workflowScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    workflowScrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    workflowScrollArea->setMinimumSize(0, 0);
+
+    // A QStackedWidget bases its minimum width on the widest page, including
+    // pages that are currently hidden. Override that aggregate hint so the
+    // active workflow page always receives the viewport width and can reflow.
+    // Its vertical minimum is left unchanged so short screens can still scroll.
+    QSizePolicy workflowSizePolicy = inputWidget->sizePolicy();
+    workflowSizePolicy.setHorizontalPolicy(QSizePolicy::Expanding);
+    inputWidget->setSizePolicy(workflowSizePolicy);
+    inputWidget->setMinimumWidth(1);
+    workflowScrollArea->setWidget(inputWidget);
+    layout->addWidget(workflowScrollArea, 1);
 
     //
     // add run, run-DesignSafe and exit buttons into a new widget for buttons
@@ -110,7 +135,7 @@ MainWindowWorkflowApp::MainWindowWorkflowApp(QString appName, WorkflowAppWidget 
     pushButtonLayout->addWidget(runButton);
 
     QPushButton *exitButton = new QPushButton();
-    exitButton->setText(tr("Exit"));
+    exitButton->setText(tr("EXIT PROGRAM"));
     pushButtonLayout->addWidget(exitButton);
 
 
@@ -122,7 +147,8 @@ MainWindowWorkflowApp::MainWindowWorkflowApp(QString appName, WorkflowAppWidget 
 
     // add button widget to layout
     //layout->addWidget(buttonWidget);
-    pushButtonLayout->setSpacing(10);
+    // Leave a clearer safety gap between the workflow actions and Exit.
+    pushButtonLayout->setSpacing(30);
     layout->addLayout(pushButtonLayout);
 
     //

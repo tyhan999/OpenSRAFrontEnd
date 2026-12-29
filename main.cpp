@@ -21,6 +21,7 @@
 #include <QSettings>
 #include <QDir>
 #include <QStatusBar>
+#include <QStyleHints>
 
 static bool logToFile = false;
 
@@ -84,6 +85,11 @@ int main(int argc, char *argv[])
     // Start the Application
 
     QgsApplication a( argc, argv, true );
+
+    // Keep OpenSRA readable and visually consistent across platforms. Qt 6
+    // otherwise follows the operating-system color scheme, which can make
+    // several legacy widgets difficult to distinguish in dark mode.
+    QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
 
     // Packaged layout ships QGIS providers/resources next to the exe. When no explicit
     // QGIS_PREFIX_PATH is set (app launched directly, not via RunOpenSRA-Portable.cmd),
@@ -184,11 +190,12 @@ int main(int argc, char *argv[])
     mainWindowApp.setFeedbackURL(messageBoardURL);
 
     //
-    // show the main window, set styles & start the event loop
+    // Show the window maximized so the operating system fits it to the current
+    // monitor's available workspace (excluding the taskbar). The workflow
+    // scroll area keeps large page size hints from imposing a larger minimum.
     //
 
-    mainWindowApp.setWindowState((mainWindowApp.windowState() & ~(Qt::WindowMinimized | Qt::WindowFullScreen))| Qt::WindowMaximized);
-    mainWindowApp.show();
+    mainWindowApp.showMaximized();
 //    mainWindowApp.activateWindow();
     // mainWindowApp.statusBar()->showMessage("Ready", 5000);
 

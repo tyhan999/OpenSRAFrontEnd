@@ -80,7 +80,7 @@ SOURCES += main.cpp \
     UIWidgets/FixedResidualsSamplingWidget.cpp \
     UIWidgets/OpenSHAWidget.cpp \
     UIWidgets/OpenSRAComponentSelection.cpp \
-    UIWidgets/OpenSRAPostProcessor.cpp \
+    $${PATH_TO_R2D}/UIWidgets/OpenSRAResultsPostProcessor.cpp \
     UIWidgets/OpenSRAPreProcessor.cpp \
     ResultsWidget.cpp \
     UIWidgets/UncertaintyQuantificationWidget.cpp \
@@ -142,7 +142,7 @@ HEADERS  += \
     UIWidgets/FixedResidualsSamplingWidget.h \
     UIWidgets/OpenSHAWidget.h \
     UIWidgets/OpenSRAComponentSelection.h \
-    UIWidgets/OpenSRAPostProcessor.h \
+    $${PATH_TO_R2D}/UIWidgets/OpenSRAResultsPostProcessor.h \
     UIWidgets/OpenSRAPreProcessor.h \
     ResultsWidget.h \
     UIWidgets/UncertaintyQuantificationWidget.h \

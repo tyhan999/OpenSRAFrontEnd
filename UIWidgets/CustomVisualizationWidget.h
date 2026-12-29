@@ -41,7 +41,7 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 #include <SimCenterAppWidget.h>
 
 class QGISVisualizationWidget;
-class OpenSRAPostProcessor;
+class OpenSRAResultsPostProcessor;
 
 class QSplitter;
 class QSplitterHandle;
@@ -49,6 +49,7 @@ class QGroupBox;
 class QCheckBox;
 class QListView;
 class QPushButton;
+class QResizeEvent;
 
 class QgsVectorLayer;
 
@@ -80,6 +81,7 @@ public slots:
     void showCGSLiquefactionMap(bool state);
 
 protected:
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
 
@@ -87,11 +89,12 @@ private:
     QSplitterHandle* handleRight = nullptr;
 
     void resultsShow(bool value);
+    void updateVisualizationSizes(bool ensureResultsVisible = false);
 
     QGroupBox* getVisSelectionGroupBox(void);
 
     QGISVisualizationWidget* theVisualizationWidget = nullptr;
-    OpenSRAPostProcessor* theOpenSRAPostProcessor = nullptr;
+    OpenSRAResultsPostProcessor* theOpenSRAPostProcessor = nullptr;
 
     QString baseCGSURL;
 
@@ -102,6 +105,9 @@ private:
     QCheckBox* CGS1Checkbox = nullptr;
     QCheckBox* CGS2Checkbox = nullptr;
     QCheckBox* CGS3Checkbox = nullptr;
+
+    bool resultsAreVisible = false;
+    bool userAdjustedVizSizes = false;
 
 };
 

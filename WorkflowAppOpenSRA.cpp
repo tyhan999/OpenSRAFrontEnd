@@ -65,6 +65,8 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -78,6 +80,7 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 #include <QProcess>
 #include <QPushButton>
 #include <QSettings>
+#include <QTimer>
 #include <QUuid>
 #include <QMessageBox>
 
@@ -354,9 +357,29 @@ void WorkflowAppOpenSRA::initialize(void)
     theComponentSelection->addComponent(QString("Input\nVariables"), theRandomVariableWidget);
 //    theComponentSelection->addComponent(QString("Results"), theResultsWidget);
 
-    theComponentSelection->setMinWidth(150);
-    theComponentSelection->setMaxWidth(175);
-    theComponentSelection->setItemWidthHeight(175,70);
+    // Use a more compact navigation rail on laptop-sized logical screens.
+    // QScreen reports logical pixels, so this also accounts for Windows display
+    // scaling (125%, 150%, and so on) without special DPI calculations.
+    const QScreen *screen = QGuiApplication::primaryScreen();
+    const QSize availableSize = screen ? screen->availableGeometry().size()
+                                       : QSize(1920, 1080);
+    const int navigationWidth = availableSize.width() < 1400 ? 150 : 175;
+    const int navigationItemHeight = availableSize.height() < 800 ? 54 : 70;
+    // The tree normally uses navigationWidth, but may contract when the user
+    // makes the window narrower so the active page keeps useful space.
+    theComponentSelection->setMinWidth(120);
+    theComponentSelection->setMaxWidth(navigationWidth);
+    theComponentSelection->setItemWidthHeight(navigationWidth, navigationItemHeight);
+    // QSplitter can retain a slot wider than the navigation tree's maximum,
+    // leaving a blank strip before the active page. Apply the intended sizes
+    // once the splitter has its final viewport width; later resizes keep the
+    // fixed navigation width while the active page receives the remainder.
+    QTimer::singleShot(0, theComponentSelection, [this, navigationWidth]() {
+        const int availableWidth = theComponentSelection->width();
+        theComponentSelection->setSizes(
+            {navigationWidth,
+             qMax(1, availableWidth - navigationWidth - theComponentSelection->handleWidth())});
+    });
 
     theComponentSelection->displayComponent("Visualization");
 
@@ -669,10 +692,12 @@ void WorkflowAppOpenSRA::clearResultsDir(void)
 
 void  WorkflowAppOpenSRA::removeResultsLayer(void)
 {
-    if(!theVisualizationWidget->getLayerGroup("Results"))
-        return;
-
-    theVisualizationWidget->removeLayerGroup("Results");
+    // The importer adds result layers directly to the layer-tree root, so a
+    // "Results" group may not exist — never gate the cleanup on it. Loaded
+    // result layers keep Results\analysis_summary.gpkg open, and Windows then
+    // blocks the backend's rmtree of the Results directory on the next run.
+    if(theVisualizationWidget->getLayerGroup("Results"))
+        theVisualizationWidget->removeLayerGroup("Results");
 
     theCustomVisualizationWidget->clearResults();
 }

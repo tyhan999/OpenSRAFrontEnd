@@ -89,18 +89,27 @@ OpenSRAComponentSelection::OpenSRAComponentSelection(QWidget *parent)
 
   theStackedWidget = new QStackedWidget();
   theStackedWidget->setContentsMargins(0,5,0,5);
-  theStackedWidget->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+  // A QStackedWidget reports the widest minimum-size hint of every page,
+  // including pages which are not currently visible. The embedded QGIS page
+  // and the data tables can therefore reserve hundreds of blank pixels beside
+  // the navigation tree instead of reflowing with the window. Ignore that
+  // aggregate horizontal hint and let the currently displayed page consume
+  // the space which is actually available.
+  theStackedWidget->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Expanding);
+  theStackedWidget->setMinimumWidth(1);
 
 
   // Add the TreeView  and stacked widget to the layout
   this->addWidget(treeView);
   this->addWidget(theStackedWidget);
 
-  this->setStretchFactor(0, 1);
-  this->setStretchFactor(1, 0);
+  this->setStretchFactor(0, 0);
+  this->setStretchFactor(1, 1);
+  this->setHandleWidth(4);
 
   int index = this->indexOf(treeView);
   this->setCollapsible(index, false);
+  this->setCollapsible(this->indexOf(theStackedWidget), false);
 
 }
 
