@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(OpenSRA VERSION 1.0.0 LANGUAGES CXX C)
+project(OpenSRA VERSION 2.0.0 LANGUAGES CXX C)
 
 # ---- C++20 (mirror R2D; SimCenterCommon helper modules compile as C++20) ----
 set(CMAKE_CXX_STANDARD 20)
