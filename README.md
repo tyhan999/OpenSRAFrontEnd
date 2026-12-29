@@ -1,8 +1,14 @@
-# OpenSRAFrontEnd
+# OpenSRA - User-Interface
 
-This repository contains the source code for the graphical user interface of [OpenSRA](https://github.com/bzheng10/OpenSRA_dev), version 2.0.0.
+**Version 2.0.0 (November 2026)**
 
-The interface is built with Qt 6, QGIS 4 and CMake. The steps below are for Windows, where it has been built and tested.
+OpenSRA is an open-source seismic risk analysis tool designed as a desktop application that owners and regulators can use to evaluate the seismic performance of natural gas infrastructure and the potential effectiveness of system upgrades.
+
+This repository contains the source code of the OpenSRA user interface. The analysis code is in the [OpenSRA backend](https://github.com/bzheng10/OpenSRA_dev) repository.
+
+**To use OpenSRA, you do not need to build it.** Download the [compressed software folder for Windows](https://drive.google.com/file/d/1Fr38-hzAOK3Uq2p__UEX_scCghiVBXra/view?usp=sharing) (64-bit, about 5.3 GB), decompress it, and double-click `OpenSRA.exe`. See the OpenSRA User Manual for instructions.
+
+The rest of this page is for developers who want to build the user interface from source. It is built with Qt 6, QGIS 4 and CMake. The steps are for 64-bit Windows 10 and 11.
 
 ## Repositories
 
@@ -43,9 +49,11 @@ The `QGISPlugin` repository used by earlier versions is no longer needed.
    cmake --build build --config Release --parallel
    ```
 
-   The program is written to `build/Release/OpenSRA.exe`. To start it, the Qt, QGIS and dependency DLLs and the Qt plugins must be beside it or on the `PATH`.
+   The program is written to `build/Release/OpenSRA.exe`.
 
-Running analyses also requires the [OpenSRA backend](https://github.com/bzheng10/OpenSRA_dev) and its Python environment.
+## Run your build
+
+`OpenSRA.exe` needs the Qt and QGIS libraries, the backend, its Python environment and the datasets. The simplest way to get them is to download the software folder linked above, decompress it, and replace its `OpenSRA.exe` with the one you built.
 
 `OpenSRA.pro` and `make.bat` are from the earlier Qt 5 build and are kept for reference only.
 
